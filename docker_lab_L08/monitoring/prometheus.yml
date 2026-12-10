@@ -1,0 +1,36 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  # 1. Сбор метрик Prometheus
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+
+  # 2. Сбор метрик с Blackbox (сам Blackbox)
+  - job_name: 'blackbox'
+    static_configs:
+      - targets: ['blackbox:9115']
+
+  # 3. Проверки доступности через Blackbox (Ваш сайт + внешний сайт)
+  - job_name: 'blackbox-http'
+    metrics_path: /probe
+    params:
+      module: [http_2xx]
+    static_configs:
+      - targets: 
+          - http://web:5000/           # Проверка вашего Flask
+          - https://etis.psu.ru        # Проверка внешнего сайта
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: blackbox:9115
+
+  # 4. Сбор ваших кастомных метрик
+  - job_name: 'view_total'
+    static_configs:
+      - targets: ['web:5000']
